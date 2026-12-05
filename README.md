@@ -41,6 +41,14 @@ Pour repartir de zéro, supprimez le dossier `.data/`.
    Rôles : `admin` (accès complet) ou `editor` (produits, catégories, commandes).
 5. Déployez (Vercel recommandé) en ajoutant les mêmes variables d’environnement.
 
+### Déploiement sur Vercel
+
+1. Sur [vercel.com/new](https://vercel.com/new), importez le dépôt GitHub `Maille-Dor-Platforms` (framework détecté : Next.js, aucun réglage de build à changer).
+2. Dans **Environment Variables**, ajoutez au minimum `ADMIN_SESSION_SECRET`, puis soit les variables Supabase, soit `ADMIN_EMAIL` et `ADMIN_PASSWORD` pour un aperçu en mode démonstration.
+3. Cliquez sur **Deploy**. Chaque envoi sur `main` redéploie automatiquement le site.
+
+Sans Supabase, le site en ligne est un **aperçu** : le catalogue de démonstration s’affiche et le parcours d’achat fonctionne, mais les commandes et modifications ne sont pas conservées durablement et l’envoi d’images est désactivé.
+
 Dès que `SUPABASE_URL` et `SUPABASE_SERVICE_ROLE_KEY` sont présents, le site utilise Supabase automatiquement.
 
 ### Notification des nouvelles commandes

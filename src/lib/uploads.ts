@@ -1,5 +1,6 @@
 import 'server-only';
 import { getStore } from './db';
+import { UploadError } from './upload-error';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 
@@ -13,7 +14,7 @@ function sniff(buf: Buffer): 'jpg' | 'png' | 'webp' | 'avif' | null {
   return null;
 }
 
-export class UploadError extends Error {}
+export { UploadError };
 
 export async function saveImage(file: File, folder: 'products' | 'categories' | 'site'): Promise<string> {
   if (file.size === 0) throw new UploadError('Fichier vide.');

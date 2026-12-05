@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import type { AdminUser, Category, Coupon, Order, Product, Promotion, Settings } from '../types';
 import type { NewOrder, ProductInput, Store } from './store';
 import { buildSeed } from './seed';
+import { UploadError } from '../upload-error';
 
 /**
  * Stockage local dans un fichier JSON (.data/db.json).
@@ -22,7 +23,11 @@ type Data = {
   subscribers: { email: string; created_at: string }[];
 };
 
-const FILE = process.env.LOCAL_DB_PATH || path.join(/* turbopackIgnore: true */ process.cwd(), '.data', 'db.json');
+// Sur Vercel (sans Supabase), seul /tmp est inscriptible : données éphémères, pour une démonstration uniquement.
+const ON_VERCEL = Boolean(process.env.VERCEL);
+const FILE =
+  process.env.LOCAL_DB_PATH ||
+  (ON_VERCEL ? '/tmp/mailledor-db.json' : path.join(/* turbopackIgnore: true */ process.cwd(), '.data', 'db.json'));
 const UPLOAD_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), 'public', 'uploads');
 
 // Le cache mémoire est revalidé à chaque lecture via la date de modification du fichier :
@@ -250,6 +255,7 @@ export const localStore: Store = {
   },
 
   async uploadImage(data, ext, folder) {
+    if (ON_VERCEL) throw new UploadError('L’envoi d’images en ligne nécessite Supabase (voir README). Les images ne peuvent pas être stockées en mode démonstration.');
     const dir = path.join(/* turbopackIgnore: true */ UPLOAD_DIR, folder);
     await fs.mkdir(dir, { recursive: true });
     const name = `${crypto.randomUUID()}.${ext}`;

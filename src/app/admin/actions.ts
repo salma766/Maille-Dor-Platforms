@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { getStore } from '@/lib/db';
-import { clearLoginFailures, createSession, destroySession, loginAllowed, recordLoginFailure, requireAdmin } from '@/lib/auth';
+import { MissingSecretError, clearLoginFailures, createSession, destroySession, loginAllowed, recordLoginFailure, requireAdmin } from '@/lib/auth';
 import { filesFrom, saveImage, UploadError } from '@/lib/uploads';
 import { slugify } from '@/lib/format';
 import { ORDER_STATUSES, type ProductColor, type ProductImage } from '@/lib/types';
@@ -46,12 +46,19 @@ export async function login(_: ActionState, form: FormData): Promise<ActionState
   if (!loginAllowed(key)) return { error: 'Trop de tentatives. Réessayez dans 15 minutes.' };
   if (!email || !password) return { error: 'E-mail et mot de passe requis.' };
   const user = await getStore().verifyAdmin(email, password);
+  if (!user && getStore().kind === 'local' && process.env.NODE_ENV === 'production' && !process.env.ADMIN_EMAIL)
+    return { error: 'Configuration incomplète : ajoutez ADMIN_EMAIL et ADMIN_PASSWORD (ou configurez Supabase).' };
   if (!user) {
     recordLoginFailure(key);
     return { error: 'Identifiants incorrects.' };
   }
   clearLoginFailures(key);
-  await createSession(user);
+  try {
+    await createSession(user);
+  } catch (e) {
+    if (e instanceof MissingSecretError) return { error: 'Configuration incomplète : ajoutez la variable ADMIN_SESSION_SECRET sur l’hébergement.' };
+    throw e;
+  }
   redirect('/admin');
 }
 
