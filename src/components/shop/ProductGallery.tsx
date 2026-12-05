@@ -35,14 +35,17 @@ export function ProductGallery({ images, name }: { images: ProductImage[]; name:
           ))}
         </div>
         {images.length > 1 && (
-          <div className="absolute inset-x-0 bottom-4 flex justify-center gap-2">
+          <div className="absolute inset-x-0 bottom-1 flex justify-center">
             {images.map((im, i) => (
               <button
                 key={im.id}
                 onClick={() => goTo(i)}
                 aria-label={`Image ${i + 1}`}
-                className={cn('h-[3px] transition-all duration-500', i === index ? 'w-8 bg-espresso' : 'w-4 bg-espresso/30')}
-              />
+                aria-current={i === index}
+                className="flex h-10 items-center px-1.5"
+              >
+                <span className={cn('block h-[3px] transition-all duration-500', i === index ? 'w-8 bg-espresso' : 'w-4 bg-espresso/30')} />
+              </button>
             ))}
           </div>
         )}

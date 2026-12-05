@@ -45,6 +45,7 @@ export function Header({ instagramUrl }: { instagramUrl: string }) {
   const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
 
   return (
+    <>
     <header
       className={cn(
         'sticky top-0 z-40 transition-all duration-500',
@@ -126,7 +127,8 @@ export function Header({ instagramUrl }: { instagramUrl: string }) {
         </form>
       </div>
 
-      {/* Menu mobile plein écran */}
+    </header>
+      {/* Menu mobile plein écran, hors de l'en-tête : son flou d'arrière-plan piégerait le positionnement fixe */}
       <div
         className={cn('fixed inset-0 z-50 bg-ivory transition-opacity duration-500 lg:hidden', open ? 'opacity-100' : 'pointer-events-none opacity-0')}
         aria-hidden={!open}
@@ -158,6 +160,6 @@ export function Header({ instagramUrl }: { instagramUrl: string }) {
           </a>
         </div>
       </div>
-    </header>
+    </>
   );
 }
