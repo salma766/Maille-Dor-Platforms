@@ -11,7 +11,12 @@ export function NewsletterForm() {
     e.preventDefault();
     const email = new FormData(e.currentTarget).get('email');
     setState('loading');
-    const res = await fetch('/api/newsletter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
+    const res = await fetch('/api/newsletter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) }).catch(() => null);
+    if (!res) {
+      setState('error');
+      setMessage('Connexion impossible. Vérifiez votre réseau et réessayez.');
+      return;
+    }
     const data = await res.json().catch(() => ({}));
     if (res.ok) {
       setState('done');
@@ -25,7 +30,7 @@ export function NewsletterForm() {
   if (state === 'done') return <p className="font-serif text-xl italic text-brown">{message}</p>;
 
   return (
-    <form onSubmit={onSubmit} className="w-full max-w-md">
+    <form method="post" onSubmit={onSubmit} className="w-full max-w-md">
       <label htmlFor="nl-email" className="sr-only">
         Adresse e-mail
       </label>

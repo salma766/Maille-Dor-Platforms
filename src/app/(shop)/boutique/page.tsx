@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import { shopProducts, type ShopFilter, type ShopSort } from '@/lib/catalog';
 import { toCard } from '@/lib/cards';
 import { ProductCard } from '@/components/shop/ProductCard';
@@ -22,6 +23,7 @@ export default async function ShopPage({ searchParams }: { searchParams: SP }) {
     vue: one(sp.vue) === 'nouveautes' ? 'nouveautes' : one(sp.vue) === 'meilleures-ventes' ? 'meilleures-ventes' : undefined,
   };
   const { categories, category, products } = await shopProducts(filter);
+  if (filter.categorie && !category) notFound();
   const cards = products.map(toCard);
 
   const href = (patch: Partial<Record<'categorie' | 'promo' | 'vue' | 'q' | 'tri', string | undefined>>) => {

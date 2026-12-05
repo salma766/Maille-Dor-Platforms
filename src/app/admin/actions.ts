@@ -112,8 +112,21 @@ export async function saveProduct(_: ActionState, form: FormData): Promise<Actio
     const all = await store.listProducts();
     if (all.some((p) => p.slug === data.slug && p.id !== id)) return { error: 'Un autre produit utilise déjà cette adresse (slug).' };
 
+    // Promotion facultative : validée avant tout enregistrement, pour ne jamais créer le produit à moitié
+    const promoPrice = numOrNull(form, 'promo_price');
+    let promo: { promo_price: number; starts_at: string | null; ends_at: string | null } | null = null;
+    if (promoPrice !== null) {
+      if (!(promoPrice > 0 && promoPrice < data.price)) return { error: 'Le prix promotionnel doit être inférieur au prix normal.' };
+      const starts_at = dateOrNull(form, 'promo_start');
+      const ends_at = dateOrNull(form, 'promo_end');
+      if (starts_at && ends_at && ends_at <= starts_at) return { error: 'La fin de la promotion doit suivre son début.' };
+      promo = { promo_price: promoPrice, starts_at, ends_at };
+    }
+
     // Images : ordre des existantes conservées + nouveaux envois
-    const kept = (JSON.parse(str(form, 'existing_images') || '[]') as ProductImage[]).filter((im) => typeof im.url === 'string');
+    const kept = (JSON.parse(str(form, 'existing_images') || '[]') as ProductImage[]).filter(
+      (im) => typeof im.url === 'string' && (im.url.startsWith('/') || im.url.startsWith('https://'))
+    );
     const files = filesFrom(form, 'images');
     if (kept.length + files.length > 12) return { error: '12 images maximum par produit.' };
     const uploaded: ProductImage[] = [];
@@ -122,15 +135,7 @@ export async function saveProduct(_: ActionState, form: FormData): Promise<Actio
 
     const saved = await store.saveProduct({ ...data, id, images });
 
-    // Nouvelle promotion facultative depuis la fiche
-    const promoPrice = numOrNull(form, 'promo_price');
-    if (promoPrice !== null) {
-      if (!(promoPrice > 0 && promoPrice < data.price)) return { error: 'Le prix promotionnel doit être inférieur au prix normal.' };
-      const starts_at = dateOrNull(form, 'promo_start');
-      const ends_at = dateOrNull(form, 'promo_end');
-      if (starts_at && ends_at && ends_at <= starts_at) return { error: 'La fin de la promotion doit suivre son début.' };
-      await store.savePromotion({ product_id: saved.id, promo_price: promoPrice, starts_at, ends_at, active: true });
-    }
+    if (promo) await store.savePromotion({ product_id: saved.id, ...promo, active: true });
     refresh();
     if (!id) redirect(`/admin/produits/${saved.id}?cree=1`);
     return { ok: true, message: 'Produit enregistré.' };
@@ -303,6 +308,7 @@ export async function savePromotion(_: ActionState, form: FormData): Promise<Act
 }
 
 export async function deletePromotion(id: string) {
+  // Les éditrices peuvent ajouter une promotion depuis la fiche produit, elles peuvent donc la retirer
   await requireAdmin('editor');
   await getStore().deletePromotion(id);
   refresh();
@@ -326,16 +332,20 @@ export async function saveSettings(_: ActionState, form: FormData): Promise<Acti
   try {
     const store = getStore();
     const current = await store.getSettings();
+    const instagram = str(form, 'instagram_url');
+    if (instagram && !/^https:\/\//.test(instagram)) return { error: 'Le lien Instagram doit commencer par https://' };
+    const email = str(form, 'notification_email');
+    if (email && !z.string().email().safeParse(email).success) return { error: 'E-mail de notification invalide.' };
+    const deliveryFee = numOrNull(form, 'delivery_fee') ?? 0;
+    const threshold = numOrNull(form, 'free_delivery_threshold') ?? 0;
+    if (!Number.isFinite(deliveryFee) || deliveryFee < 0) return { error: 'Frais de livraison invalides.' };
+    if (!Number.isFinite(threshold) || threshold < 0) return { error: 'Seuil de livraison offerte invalide.' };
+
     const heroFile = filesFrom(form, 'hero_image_file')[0];
     const storyFile = filesFrom(form, 'story_image_file')[0];
     const editorialFiles = [0, 1, 2].map((i) => filesFrom(form, `editorial_${i}`)[0]);
     const editorial = [...current.editorial_images];
     for (const [i, f] of editorialFiles.entries()) if (f) editorial[i] = await saveImage(f, 'site');
-
-    const instagram = str(form, 'instagram_url');
-    if (instagram && !/^https:\/\//.test(instagram)) return { error: 'Le lien Instagram doit commencer par https://' };
-    const email = str(form, 'notification_email');
-    if (email && !z.string().email().safeParse(email).success) return { error: 'E-mail de notification invalide.' };
 
     await store.updateSettings({
       announcement_enabled: bool(form, 'announcement_enabled'),
@@ -355,8 +365,8 @@ export async function saveSettings(_: ActionState, form: FormData): Promise<Acti
       contact_address: str(form, 'contact_address').slice(0, 200),
       instagram_url: instagram,
       footer_text: str(form, 'footer_text').slice(0, 300),
-      delivery_fee: Math.max(0, numOrNull(form, 'delivery_fee') ?? 0),
-      free_delivery_threshold: Math.max(0, numOrNull(form, 'free_delivery_threshold') ?? 0),
+      delivery_fee: deliveryFee,
+      free_delivery_threshold: threshold,
       delivery_info: str(form, 'delivery_info').slice(0, 4000),
       privacy_text: str(form, 'privacy_text').slice(0, 8000),
       terms_text: str(form, 'terms_text').slice(0, 8000),

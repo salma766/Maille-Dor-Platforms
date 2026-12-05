@@ -1,8 +1,10 @@
-const nf = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 3 });
+const nfInt = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
+const nfDec = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 
-/** 120 → « 120 TND », 95.5 → « 95,5 TND » */
+/** Dinar tunisien : 120 → « 120 TND », 95.5 → « 95,500 TND » (millimes sur 3 chiffres) */
 export function formatPrice(value: number): string {
-  return `${nf.format(value)} TND`;
+  const v = Math.round(value * 1000) / 1000;
+  return `${Number.isInteger(v) ? nfInt.format(v) : nfDec.format(v)} TND`;
 }
 
 export function formatDate(iso: string, withTime = false): string {

@@ -18,8 +18,18 @@ export function CartDrawer() {
     return () => window.removeEventListener('keydown', onKey);
   }, [setDrawerOpen]);
 
+  // Bloque le défilement de la page derrière le panneau ouvert
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [drawerOpen]);
+
   return (
-    <div className={cn('fixed inset-0 z-[60]', drawerOpen ? '' : 'pointer-events-none')} aria-hidden={!drawerOpen}>
+    <div className={cn('fixed inset-0 z-[60]', drawerOpen ? '' : 'pointer-events-none')} aria-hidden={!drawerOpen} inert={!drawerOpen}>
       <div
         className={cn('absolute inset-0 bg-espresso/25 transition-opacity duration-500', drawerOpen ? 'opacity-100' : 'opacity-0')}
         onClick={() => setDrawerOpen(false)}

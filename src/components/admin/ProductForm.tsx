@@ -20,6 +20,19 @@ export function ProductForm({ product, categories, created }: { product?: Produc
   const [previews, setPreviews] = useState<string[]>([]);
   const { pending, onSubmit } = useKeepValuesSubmit(action);
 
+  // Après un enregistrement, on repart de la version serveur : images envoyées intégrées,
+  // champs de promotion et de fichiers vidés (sinon un second clic dupliquerait promotion et images)
+  const [syncedAt, setSyncedAt] = useState(product?.updated_at);
+  const [resetKey, setResetKey] = useState(0);
+  if (product && product.updated_at !== syncedAt) {
+    setSyncedAt(product.updated_at);
+    setImages(product.images);
+    setColors(product.colors);
+    setPromo('');
+    setPreviews([]);
+    setResetKey((k) => k + 1);
+  }
+
   const percent = useMemo(() => {
     const p = Number(price.replace(',', '.'));
     const pr = Number(promo.replace(',', '.'));
@@ -37,7 +50,7 @@ export function ProductForm({ product, categories, created }: { product?: Produc
 
   return (
     <PendingContext.Provider value={pending}>
-    <form onSubmit={onSubmit} className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
+    <form action={action} onSubmit={onSubmit} className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
       {product && <input type="hidden" name="id" value={product.id} />}
       <input type="hidden" name="existing_images" value={JSON.stringify(images)} />
       <input type="hidden" name="colors" value={JSON.stringify(colors.filter((c) => c.name.trim()))} />
@@ -125,6 +138,7 @@ export function ProductForm({ product, categories, created }: { product?: Produc
             <span>Ajouter des images</span>
             <span className="text-xs text-taupe">Vous pouvez en sélectionner plusieurs</span>
             <input
+              key={resetKey}
               type="file"
               name="images"
               multiple
@@ -228,11 +242,11 @@ export function ProductForm({ product, categories, created }: { product?: Produc
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
                   <span className="text-xs text-brown">Début</span>
-                  <input type="datetime-local" name="promo_start" className={inputCls} />
+                  <input key={resetKey} type="datetime-local" name="promo_start" className={inputCls} />
                 </label>
                 <label className="block">
                   <span className="text-xs text-brown">Fin</span>
-                  <input type="datetime-local" name="promo_end" className={inputCls} />
+                  <input key={resetKey} type="datetime-local" name="promo_end" className={inputCls} />
                 </label>
               </div>
               <p className="text-xs text-taupe">Sans date : la promotion démarre immédiatement et reste active jusqu’à désactivation.</p>

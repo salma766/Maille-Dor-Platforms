@@ -36,6 +36,32 @@ const CartContext = createContext<CartContextValue | null>(null);
 const same = (a: { productId: string; color: string | null }, b: { productId: string; color: string | null }) =>
   a.productId === b.productId && (a.color ?? '') === (b.color ?? '');
 
+/** Relit le panier stocké en écartant toute donnée abîmée ou modifiée à la main */
+function parseCart(raw: string | null): CartState | null {
+  if (!raw) return null;
+  try {
+    const data = JSON.parse(raw);
+    if (!data || !Array.isArray(data.items)) return null;
+    const items: CartItem[] = data.items
+      .filter((i: Partial<CartItem>) => i && typeof i.productId === 'string' && i.productId.length <= 64 && typeof i.name === 'string')
+      .slice(0, 50)
+      .map((i: CartItem) => ({
+        productId: i.productId,
+        slug: String(i.slug ?? ''),
+        name: i.name,
+        image: typeof i.image === 'string' ? i.image : null,
+        price: Number(i.price) || 0,
+        originalPrice: Number(i.originalPrice) || Number(i.price) || 0,
+        color: typeof i.color === 'string' ? i.color.slice(0, 60) : null,
+        quantity: Math.max(1, Math.min(20, Math.floor(Number(i.quantity)) || 1)),
+      }));
+    const coupon = typeof data.coupon === 'string' && data.coupon.length <= 40 ? data.coupon : null;
+    return { items, coupon };
+  } catch {
+    return null;
+  }
+}
+
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<CartState>({ items: [], coupon: null });
   const [ready, setReady] = useState(false);
@@ -43,21 +69,26 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   // Le panier persiste dans le navigateur, entre les pages et les visites
   useEffect(() => {
+    let saved: CartState | null = null;
     try {
-      const raw = localStorage.getItem(KEY);
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- lecture unique du stockage local au montage
-      if (raw) setState(JSON.parse(raw));
+      saved = parseCart(localStorage.getItem(KEY));
     } catch {}
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lecture unique du stockage local au montage
+    if (saved) setState(saved);
     setReady(true);
     const onStorage = (e: StorageEvent) => {
-      if (e.key === KEY && e.newValue) setState(JSON.parse(e.newValue));
+      if (e.key !== KEY) return;
+      setState(parseCart(e.newValue) ?? { items: [], coupon: null });
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
   useEffect(() => {
-    if (ready) localStorage.setItem(KEY, JSON.stringify(state));
+    if (!ready) return;
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+    } catch {}
   }, [state, ready]);
 
   const add = useCallback<CartContextValue['add']>((item, quantity = 1) => {

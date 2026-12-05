@@ -53,7 +53,7 @@ export function ActionForm({
   }, [state, resetOnSuccess]);
   return (
     <PendingContext.Provider value={pending}>
-      <form ref={ref} onSubmit={onSubmit} className={className}>
+      <form ref={ref} action={formAction} onSubmit={onSubmit} className={className}>
         {children}
         <Feedback state={state} />
       </form>

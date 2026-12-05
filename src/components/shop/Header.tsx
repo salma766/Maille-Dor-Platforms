@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Monogram, Wordmark } from '../brand/Logo';
 import { useCart } from './CartProvider';
 import { BagIcon, CloseIcon, MenuIcon, SearchIcon, InstagramIcon } from './Icons';
@@ -22,6 +22,21 @@ export function Header({ instagramUrl }: { instagramUrl: string }) {
   const [open, setOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  // Le champ de recherche reçoit le focus à l'ouverture ; Échap ferme recherche et menu
+  useEffect(() => {
+    if (searchOpen) searchRef.current?.focus();
+  }, [searchOpen]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setSearchOpen(false);
+      setOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -93,7 +108,7 @@ export function Header({ instagramUrl }: { instagramUrl: string }) {
               </Link>
             ))}
           </nav>
-          <button className="p-1" aria-label="Rechercher" onClick={() => setSearchOpen((v) => !v)}>
+          <button className="p-1" aria-label="Rechercher" aria-expanded={searchOpen} onClick={() => setSearchOpen((v) => !v)}>
             <SearchIcon className="h-[21px] w-[21px]" />
           </button>
           <button className="relative -mr-1 p-1" aria-label={`Panier, ${count} article${count > 1 ? 's' : ''}`} onClick={() => setDrawerOpen(true)}>
@@ -111,12 +126,16 @@ export function Header({ instagramUrl }: { instagramUrl: string }) {
       </div>
 
       {/* Recherche */}
-      <div className={cn('overflow-hidden border-t border-sand/50 transition-all duration-500', searchOpen ? 'max-h-32' : 'max-h-0 border-transparent')}>
-        <form action="/boutique" className="mx-auto flex max-w-2xl items-center gap-4 px-5 py-5">
+      <div className={cn('overflow-hidden border-t border-sand/50 transition-all duration-500', searchOpen ? 'max-h-32' : 'max-h-0 border-transparent')} inert={!searchOpen}>
+        <form action="/boutique" role="search" className="mx-auto flex max-w-2xl items-center gap-4 px-5 py-5">
           <SearchIcon className="h-5 w-5 text-taupe" />
           <input
+            ref={searchRef}
             name="q"
             type="search"
+            aria-label="Rechercher une pièce"
+            required
+            maxLength={80}
             placeholder="Rechercher une pièce…"
             className="w-full bg-transparent font-serif text-2xl italic text-espresso placeholder:text-taupe/70 outline-none"
             tabIndex={searchOpen ? 0 : -1}
@@ -132,6 +151,7 @@ export function Header({ instagramUrl }: { instagramUrl: string }) {
       <div
         className={cn('fixed inset-0 z-50 bg-ivory transition-opacity duration-500 lg:hidden', open ? 'opacity-100' : 'pointer-events-none opacity-0')}
         aria-hidden={!open}
+        inert={!open}
       >
         <div className="flex h-[72px] items-center justify-between px-5">
           <button className="-ml-2 p-2" aria-label="Fermer le menu" onClick={() => setOpen(false)} tabIndex={open ? 0 : -1}>

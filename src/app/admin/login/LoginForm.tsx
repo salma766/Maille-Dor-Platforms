@@ -9,7 +9,8 @@ export function LoginForm() {
   const { pending, onSubmit } = useKeepValuesSubmit(action);
   return (
     <PendingContext.Provider value={pending}>
-    <form onSubmit={onSubmit} className="mt-8 space-y-7">
+    {/* action : envoi sécurisé (POST) même avant le chargement du JavaScript, jamais d’identifiants dans l’URL */}
+    <form action={action} onSubmit={onSubmit} className="mt-8 space-y-7">
       <label className="block">
         <span className="field-label">E-mail</span>
         <input name="email" type="email" required autoComplete="username" className="field" />

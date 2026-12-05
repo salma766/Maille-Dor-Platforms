@@ -59,14 +59,21 @@ export function useQuote() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ items: cart.items.map((i) => ({ productId: i.productId, quantity: i.quantity, color: i.color })), coupon: cart.coupon }),
       });
-      const q = (await res.json()) as Quote;
+      const q = (await res.json().catch(() => null)) as Quote | null;
       if (n !== seq.current) return;
+      if (!res.ok || !q || !Array.isArray(q.lines)) {
+        setNotice('Impossible de calculer votre total pour le moment. Merci de réessayer.');
+        return;
+      }
       setQuote(q);
+      if (!q.removed?.length) setNotice((prev) => (prev?.startsWith('Certaines') ? prev : null));
       if (q.removed?.length) setNotice('Certaines pièces ne sont plus disponibles et ont été retirées de votre panier.');
       // Aligne le panier local sur le calcul serveur (prix à jour, articles retirés)
       const next = linesToItems(q.lines);
       const changed = JSON.stringify(next.map((i) => [i.productId, i.color, i.quantity, i.price])) !== JSON.stringify(cart.items.map((i) => [i.productId, i.color, i.quantity, i.price]));
       if (changed) cart.sync(next);
+    } catch {
+      if (n === seq.current) setNotice('Connexion impossible. Vérifiez votre réseau et réessayez.');
     } finally {
       if (n === seq.current) setLoading(false);
     }

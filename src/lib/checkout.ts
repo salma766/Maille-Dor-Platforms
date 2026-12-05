@@ -113,7 +113,7 @@ export async function quoteCart(input: CartInput): Promise<Quote & { couponRow: 
   };
 }
 
-const phoneRe = /^[+()\d\s.-]{8,20}$/;
+const phoneRe = /^(?=(?:\D*\d){8})[+()\d\s.-]{8,20}$/;
 export const customerSchema = z.object({
   firstName: z.string().trim().min(1, 'Prénom requis').max(60),
   lastName: z.string().trim().min(1, 'Nom requis').max(60),
@@ -150,8 +150,14 @@ function makeReference() {
 export type PlaceOrderResult = { ok: true; reference: string } | { ok: false; error: string; quote?: Quote };
 
 export async function placeOrder(raw: unknown): Promise<PlaceOrderResult> {
+  if (!raw || typeof raw !== 'object') return { ok: false, error: 'Requête invalide.' };
   const parsed = orderInputSchema.safeParse(raw);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Données invalides' };
+  if (!parsed.success) {
+    // Messages personnalisés (téléphone, nom…) en français ; sinon message générique
+    const issue = parsed.error.issues[0];
+    const custom = issue && issue.path[0] === 'customer' ? issue.message : null;
+    return { ok: false, error: custom && !/^Invalid|^Too|^Expected/.test(custom) ? custom : 'Données de commande invalides.' };
+  }
   const input = parsed.data;
   const store = getStore();
   const { couponRow, ...quote } = await quoteCart(input);

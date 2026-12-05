@@ -11,7 +11,7 @@ import { cn, formatPrice } from '@/lib/format';
 
 type Customer = { firstName: string; lastName: string; phone: string; phone2: string; address: string; note: string };
 const EMPTY: Customer = { firstName: '', lastName: '', phone: '', phone2: '', address: '', note: '' };
-const phoneOk = (v: string) => /^[+()\d\s.-]{8,20}$/.test(v.trim());
+const phoneOk = (v: string) => /^[+()\d\s.-]{8,20}$/.test(v.trim()) && v.replace(/\D/g, '').length >= 8;
 
 export default function CheckoutPage() {
   const cart = useCart();

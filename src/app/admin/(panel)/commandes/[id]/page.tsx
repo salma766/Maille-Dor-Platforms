@@ -98,7 +98,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               <input type="hidden" name="id" value={order.id} />
               <label className="block">
                 <span className="field-label">Statut</span>
-                <select name="status" defaultValue={order.status} className={inputCls}>
+                {/* key : le menu suit le statut réel après le bouton « Passer en… », sinon « Enregistrer » le ferait revenir en arrière */}
+                <select key={order.status} name="status" defaultValue={order.status} className={inputCls}>
                   {ORDER_STATUSES.map((s) => (
                     <option key={s} value={s}>
                       {ORDER_STATUS_LABELS[s]}
