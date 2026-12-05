@@ -46,8 +46,8 @@ export async function login(_: ActionState, form: FormData): Promise<ActionState
   if (!loginAllowed(key)) return { error: 'Trop de tentatives. Réessayez dans 15 minutes.' };
   if (!email || !password) return { error: 'E-mail et mot de passe requis.' };
   const user = await getStore().verifyAdmin(email, password);
-  if (!user && getStore().kind === 'local' && process.env.NODE_ENV === 'production' && !process.env.ADMIN_EMAIL)
-    return { error: 'Configuration incomplète : ajoutez ADMIN_EMAIL et ADMIN_PASSWORD (ou configurez Supabase).' };
+  if (!user && process.env.NODE_ENV === 'production' && !process.env.ADMIN_EMAIL && getStore().kind === 'local')
+    return { error: 'Configuration incomplète : ajoutez ADMIN_EMAIL et ADMIN_PASSWORD sur l’hébergement.' };
   if (!user) {
     recordLoginFailure(key);
     return { error: 'Identifiants incorrects.' };

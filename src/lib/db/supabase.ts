@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { AdminUser, Category, Coupon, Order, OrderItem, Product, ProductImage, Promotion, Settings } from '../types';
 import type { NewOrder, ProductInput, Store } from './store';
-import { DEFAULT_SETTINGS } from './seed';
+import { DEFAULT_SETTINGS, buildSeed } from './seed';
 
 /**
  * Implémentation Supabase. La clé service n'est utilisée que côté serveur :
@@ -72,6 +72,41 @@ function mapOrder(r: OrderRow): Order {
   };
 }
 
+/**
+ * Premier lancement : si la table settings est vide, on importe le contenu de démonstration
+ * (catégories, produits, promotions, coupons, contenu) pour que la boutique soit complète.
+ * Ne s'exécute qu'une fois : ensuite la ligne settings existe.
+ */
+let bootstrapped: Promise<void> | null = null;
+function ensureBootstrapped(): Promise<void> {
+  bootstrapped ??= (async () => {
+    const row = check(await db().from('settings').select('id').eq('id', 1).maybeSingle());
+    if (row) return;
+    // Réserve la ligne d'abord : une seule instance fait l'import
+    const claim = await db().from('settings').insert({ id: 1, data: DEFAULT_SETTINGS });
+    if (claim.error) return; // déjà créée par une autre instance
+    const { count } = await db().from('products').select('id', { count: 'exact', head: true });
+    const seed = buildSeed();
+    if ((count ?? 0) === 0) {
+      const cats = await db().from('categories').select('id', { count: 'exact', head: true });
+      if ((cats.count ?? 0) === 0) check(await db().from('categories').insert(seed.categories));
+      for (const p of seed.products) {
+        const { images, promotions, ...rest } = p;
+        check(await db().from('products').insert(rest));
+        if (images.length) check(await db().from('product_images').insert(images.map((im) => ({ ...im, product_id: p.id }))));
+        if (promotions.length) check(await db().from('promotions').insert(promotions));
+      }
+      const cps = await db().from('coupons').select('id', { count: 'exact', head: true });
+      if ((cps.count ?? 0) === 0) check(await db().from('coupons').insert(seed.coupons));
+    }
+    check(await db().from('settings').update({ data: seed.settings }).eq('id', 1));
+  })().catch((e) => {
+    bootstrapped = null;
+    console.error('[supabase] import de démonstration', e);
+  });
+  return bootstrapped;
+}
+
 const PRODUCT_SELECT = '*, product_images(*), promotions(*)';
 const ORDER_SELECT = '*, order_items(*)';
 
@@ -79,6 +114,7 @@ export const supabaseStore: Store = {
   kind: 'supabase',
 
   async getSettings() {
+    await ensureBootstrapped();
     const row = check(await db().from('settings').select('data').eq('id', 1).maybeSingle());
     return { ...DEFAULT_SETTINGS, ...((row?.data as Partial<Settings>) ?? {}) };
   },
@@ -88,6 +124,7 @@ export const supabaseStore: Store = {
   },
 
   async listCategories() {
+    await ensureBootstrapped();
     return check(await db().from('categories').select('*').order('position')) as Category[];
   },
   async saveCategory(input) {
@@ -102,6 +139,7 @@ export const supabaseStore: Store = {
   },
 
   async listProducts() {
+    await ensureBootstrapped();
     const rows = check(await db().from('products').select(PRODUCT_SELECT).order('created_at', { ascending: false }));
     return (rows as ProductRow[]).map(mapProduct);
   },
@@ -224,6 +262,12 @@ export const supabaseStore: Store = {
   },
 
   async verifyAdmin(email, password): Promise<AdminUser | null> {
+    // Compte de la propriétaire défini dans les variables d'environnement (ADMIN_EMAIL / ADMIN_PASSWORD)
+    const envEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+    const envPassword = process.env.ADMIN_PASSWORD;
+    if (envEmail && envPassword && envPassword.length >= 8 && safeEqual(email.trim().toLowerCase(), envEmail) && safeEqual(password, envPassword)) {
+      return { id: 'env-admin', email: envEmail, role: 'admin' };
+    }
     const authClient = createClient(url, anonKey || serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data, error } = await authClient.auth.signInWithPassword({ email, password });
     if (error || !data.user) return null;
@@ -231,5 +275,11 @@ export const supabaseStore: Store = {
     return row ?? null;
   },
 };
+
+function safeEqual(a: string, b: string) {
+  const ha = crypto.createHash('sha256').update(a).digest();
+  const hb = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
 
 export const supabaseConfigured = Boolean(url && serviceKey);

@@ -31,7 +31,7 @@ Pour repartir de zéro, supprimez le dossier `.data/`.
    - `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (Project Settings > API)
    - `ADMIN_SESSION_SECRET` : 32 caractères aléatoires minimum (`openssl rand -base64 48`)
    - `NEXT_PUBLIC_SITE_URL` : l’adresse du site
-4. Importez la démo (facultatif) puis créez votre compte administratrice :
+4. Au premier lancement, le site importe automatiquement la démo (produits, catégories, coupons, contenu) si la base est vide. Pour vous connecter au back-office, le plus simple est de définir `ADMIN_EMAIL` et `ADMIN_PASSWORD` (8 caractères minimum) dans les variables d’environnement. Vous pouvez aussi importer la démo et créer des comptes Supabase en ligne de commande :
 
    ```bash
    npm run seed:supabase
