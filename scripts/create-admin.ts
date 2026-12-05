@@ -5,7 +5,8 @@
 import { createClient } from '@supabase/supabase-js';
 
 const [email, password, role = 'admin'] = process.argv.slice(2);
-const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+const rawUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+const url = rawUrl ? new URL(rawUrl).origin : '';
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!url || !key || !email || !password || !['admin', 'editor'].includes(role)) {
   console.error('Usage : npm run admin:create -- email motdepasse [admin|editor]  (variables Supabase requises)');

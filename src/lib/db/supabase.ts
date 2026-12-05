@@ -9,9 +9,17 @@ import { DEFAULT_SETTINGS } from './seed';
  * Implémentation Supabase. La clé service n'est utilisée que côté serveur :
  * elle n'est jamais importée dans un composant client (garanti par 'server-only').
  */
-const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-const anonKey = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+// Accepte aussi une URL copiée avec /rest/v1/ ou une barre finale : on garde l'origine seule.
+const url = (() => {
+  const raw = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+  try {
+    return raw ? new URL(raw).origin : '';
+  } catch {
+    return raw;
+  }
+})();
+const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+const anonKey = (process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '').trim();
 const BUCKET = 'media';
 
 let admin: SupabaseClient | null = null;
