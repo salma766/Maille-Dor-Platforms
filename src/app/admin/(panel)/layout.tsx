@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: { default: 'Back-office', template: '%s · Back-office MAILLE D’OR' }, robots: { index: false, follow: false } };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const user = await requireAdmin();
+  const user = await requireAdmin('editor');
   const store = getStore();
   const orders = await store.listOrders();
   const newOrders = orders.filter((o) => o.status === 'new').length;

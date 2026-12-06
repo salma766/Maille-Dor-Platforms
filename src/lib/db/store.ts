@@ -1,4 +1,4 @@
-import type { AdminUser, Category, Coupon, Order, Product, Promotion, Settings } from '../types';
+import type { AdminAccount, AdminRole, AdminUser, Category, Coupon, Order, Product, Promotion, Settings } from '../types';
 
 export type NewOrder = Omit<Order, 'id' | 'created_at' | 'updated_at'>;
 export type ProductInput = Omit<Product, 'id' | 'created_at' | 'updated_at' | 'promotions'> & { id?: string };
@@ -47,4 +47,16 @@ export interface Store {
 
   uploadImage(data: Buffer, ext: string, folder: string): Promise<string>;
   verifyAdmin(email: string, password: string): Promise<AdminUser | null>;
+
+  // Comptes du back-office
+  listAdmins(): Promise<AdminAccount[]>;
+  getAdmin(id: string): Promise<AdminAccount | null>;
+  findAdminByEmail(email: string): Promise<AdminAccount | null>;
+  /** Lève « Ce compte existe déjà. » si l'e-mail est pris */
+  createAdmin(email: string, password: string, role: AdminRole): Promise<AdminAccount>;
+  updateAdminRole(id: string, role: AdminRole): Promise<void>;
+  setAdminPassword(id: string, password: string): Promise<void>;
+  deleteAdmin(id: string): Promise<void>;
+  /** Change à chaque nouveau mot de passe : rend les liens de réinitialisation à usage unique */
+  adminPasswordVersion(id: string): Promise<string | null>;
 }

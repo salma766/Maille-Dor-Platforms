@@ -24,7 +24,7 @@ const NEXT: Record<string, (typeof ORDER_STATUSES)[number] | null> = {
 };
 
 export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireAdmin();
+  await requireAdmin('editor');
   const { id } = await params;
   const order = await getStore().getOrder(id);
   if (!order) notFound();

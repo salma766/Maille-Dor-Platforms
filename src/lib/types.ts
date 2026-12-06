@@ -149,3 +149,5 @@ export type Settings = {
 
 export type AdminRole = 'admin' | 'editor';
 export type AdminUser = { id: string; email: string; role: AdminRole };
+/** Compte du back-office enregistré en base (hors compte propriétaire défini dans les variables d'environnement) */
+export type AdminAccount = AdminUser & { created_at: string };

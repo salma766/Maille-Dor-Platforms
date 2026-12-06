@@ -2,6 +2,7 @@ import 'server-only';
 import { getStore } from './db';
 import { formatPrice } from './format';
 import type { Order } from './types';
+import { sendMail, siteUrl } from './mail';
 
 /**
  * Prévient l'administratrice d'une nouvelle commande.
@@ -11,11 +12,10 @@ import type { Order } from './types';
 export async function notifyNewOrder(order: Order) {
   const settings = await getStore().getSettings();
   const to = settings.notification_email || process.env.ORDER_NOTIFICATION_EMAIL;
-  const key = process.env.RESEND_API_KEY;
   console.info(`[nouvelle commande] ${order.reference} · ${order.first_name} ${order.last_name} · ${formatPrice(order.total)}`);
-  if (!key || !to) return;
+  if (!to) return;
 
-  const site = process.env.NEXT_PUBLIC_SITE_URL || '';
+  const site = siteUrl();
   const lines = order.items.map((i) => `• ${i.quantity} × ${i.product_name}${i.color ? ` (${i.color})` : ''} : ${formatPrice(i.line_total)}`).join('\n');
   const text = [
     `Nouvelle commande ${order.reference}`,
@@ -36,14 +36,5 @@ export async function notifyNewOrder(order: Order) {
     .filter((l) => l !== null)
     .join('\n');
 
-  await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      from: process.env.RESEND_FROM || 'MAILLE D’OR <onboarding@resend.dev>',
-      to: [to],
-      subject: `Nouvelle commande ${order.reference} · ${formatPrice(order.total)}`,
-      text,
-    }),
-  });
+  await sendMail({ to, subject: `Nouvelle commande ${order.reference} · ${formatPrice(order.total)}`, text });
 }

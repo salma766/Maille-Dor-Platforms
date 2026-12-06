@@ -2,7 +2,7 @@ import 'server-only';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import type { AdminUser, Category, Coupon, Order, Product, Promotion, Settings } from '../types';
+import type { AdminAccount, AdminUser, Category, Coupon, Order, Product, Promotion, Settings } from '../types';
 import type { NewOrder, ProductInput, Store } from './store';
 import { buildSeed } from './seed';
 import { UploadError } from '../upload-error';
@@ -21,6 +21,7 @@ type Data = {
   orders: Order[];
   customers: Customer[];
   subscribers: { email: string; created_at: string }[];
+  admins?: (AdminAccount & { password_hash: string; password_version: number })[];
 };
 
 // Sur Vercel (sans Supabase), seul /tmp est inscriptible : données éphémères, pour une démonstration uniquement.
@@ -99,6 +100,20 @@ function safeEqual(a: string, b: string) {
   const hb = crypto.createHash('sha256').update(b).digest();
   return crypto.timingSafeEqual(ha, hb);
 }
+
+function hashPassword(password: string) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `scrypt$${salt}$${hash}`;
+}
+function checkPassword(password: string, stored: string) {
+  const [, salt, hash] = stored.split('$');
+  if (!salt || !hash) return false;
+  const test = crypto.scryptSync(password, salt, 64);
+  const ref = Buffer.from(hash, 'hex');
+  return ref.length === test.length && crypto.timingSafeEqual(ref, test);
+}
+const publicAdmin = (a: AdminAccount): AdminAccount => ({ id: a.id, email: a.email, role: a.role, created_at: a.created_at });
 
 export const localStore: Store = {
   kind: 'local',
@@ -269,6 +284,50 @@ export const localStore: Store = {
     const adminPassword = process.env.ADMIN_PASSWORD || (isProd ? '' : 'MailleDor2026!');
     if (!adminEmail || !adminPassword) return null;
     const ok = safeEqual(email.trim().toLowerCase(), adminEmail.toLowerCase()) && safeEqual(password, adminPassword);
-    return ok ? { id: 'local-admin', email: adminEmail, role: 'admin' } : null;
+    if (ok) return { id: 'local-admin', email: adminEmail.toLowerCase(), role: 'admin' };
+    const a = (await load()).admins?.find((x) => x.email === email.trim().toLowerCase());
+    return a && checkPassword(password, a.password_hash) ? { id: a.id, email: a.email, role: a.role } : null;
+  },
+
+  async listAdmins() {
+    return ((await load()).admins ?? []).map(publicAdmin).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  },
+  async getAdmin(id) {
+    const a = (await load()).admins?.find((x) => x.id === id);
+    return a ? publicAdmin(a) : null;
+  },
+  async findAdminByEmail(email) {
+    const a = (await load()).admins?.find((x) => x.email === email.trim().toLowerCase());
+    return a ? publicAdmin(a) : null;
+  },
+  createAdmin: (email, password, role) =>
+    write((d) => {
+      d.admins ??= [];
+      const e = email.trim().toLowerCase();
+      if (d.admins.some((x) => x.email === e)) throw new Error('Ce compte existe déjà.');
+      const a = { id: crypto.randomUUID(), email: e, role, created_at: now(), password_hash: hashPassword(password), password_version: 1 };
+      d.admins.push(a);
+      return publicAdmin(a);
+    }),
+  updateAdminRole: (id, role) =>
+    write((d) => {
+      const a = d.admins?.find((x) => x.id === id);
+      if (!a) throw new Error('Compte introuvable');
+      a.role = role;
+    }),
+  setAdminPassword: (id, password) =>
+    write((d) => {
+      const a = d.admins?.find((x) => x.id === id);
+      if (!a) throw new Error('Compte introuvable');
+      a.password_hash = hashPassword(password);
+      a.password_version += 1;
+    }),
+  deleteAdmin: (id) =>
+    write((d) => {
+      d.admins = (d.admins ?? []).filter((x) => x.id !== id);
+    }),
+  async adminPasswordVersion(id) {
+    const a = (await load()).admins?.find((x) => x.id === id);
+    return a ? String(a.password_version) : null;
   },
 };

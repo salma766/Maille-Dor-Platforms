@@ -38,7 +38,7 @@ Pour repartir de zéro, supprimez le dossier `.data/`.
    npm run admin:create -- vous@exemple.com "UnMotDePasseSolide" admin
    ```
 
-   Rôles : `admin` (accès complet) ou `editor` (produits, catégories, commandes).
+   Rôles : `admin` (accès complet) ou `editor` (commandes uniquement). Les comptes se gèrent aussi depuis le back-office, page **Utilisateurs**.
 5. Déployez (Vercel recommandé) en ajoutant les mêmes variables d’environnement.
 
 ### Déploiement sur Vercel
@@ -52,6 +52,13 @@ Sans Supabase, le site en ligne est un **aperçu** : le catalogue de démonstrat
 Dès que `SUPABASE_URL` et `SUPABASE_SERVICE_ROLE_KEY` sont présents, le site utilise Supabase automatiquement.
 
 ### Notification des nouvelles commandes
+
+### E-mails (mot de passe oublié, invitations, nouvelles commandes)
+
+Les e-mails partent via [resend.com](https://resend.com) (gratuit jusqu’à 3 000 e-mails par mois). Ajoutez sur Vercel `RESEND_API_KEY` et `RESEND_FROM` (ex. `MAILLE D'OR <contact@votre-domaine.tn>`, domaine vérifié dans Resend). Sans domaine vérifié, Resend n’envoie qu’à l’adresse du compte Resend. `NEXT_PUBLIC_SITE_URL` (ex. `https://mailledor.vercel.app`) fixe l’adresse des liens envoyés.
+
+- **Mot de passe oublié** : lien valable 30 minutes, à usage unique.
+- **Utilisateurs** : un administrateur ajoute un administrateur ou un éditeur (commandes uniquement), avec un mot de passe provisoire ou une invitation par e-mail (lien valable 7 jours).
 
 Chaque commande apparaît en « Nouvelle » dans le tableau de bord (avec un compteur dans le menu). Pour recevoir aussi un e-mail, créez une clé sur [resend.com](https://resend.com), ajoutez `RESEND_API_KEY` (et `RESEND_FROM` avec un domaine vérifié), puis indiquez l’adresse de réception dans **Contenu du site > Livraison et notifications**.
 

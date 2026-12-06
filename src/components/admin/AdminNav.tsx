@@ -7,19 +7,20 @@ import { Monogram } from '../brand/Logo';
 import { cn } from '@/lib/format';
 import { MenuIcon, CloseIcon } from '../shop/Icons';
 
-type Item = { href: string; label: string; badge?: number; adminOnly?: boolean };
+type Item = { href: string; label: string; badge?: number; editor?: boolean };
 
 export function AdminNav({ newOrders, role, email, logout }: { newOrders: number; role: 'admin' | 'editor'; email: string; logout: () => Promise<void> }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const items: Item[] = [
     { href: '/admin', label: 'Tableau de bord' },
-    { href: '/admin/commandes', label: 'Commandes', badge: newOrders },
+    { href: '/admin/commandes', label: 'Commandes', badge: newOrders, editor: true },
     { href: '/admin/produits', label: 'Produits' },
     { href: '/admin/categories', label: 'Catégories' },
-    { href: '/admin/promotions', label: 'Coupons et promotions', adminOnly: true },
-    { href: '/admin/contenu', label: 'Contenu du site', adminOnly: true },
-  ].filter((i) => !i.adminOnly || role === 'admin');
+    { href: '/admin/promotions', label: 'Coupons et promotions' },
+    { href: '/admin/contenu', label: 'Contenu du site' },
+    { href: '/admin/utilisateurs', label: 'Utilisateurs' },
+  ].filter((i) => role === 'admin' || i.editor);
   const active = (href: string) => (href === '/admin' ? pathname === '/admin' : pathname.startsWith(href));
 
   const nav = (
@@ -44,7 +45,7 @@ export function AdminNav({ newOrders, role, email, logout }: { newOrders: number
   const footer = (
     <div className="border-t border-sand/70 pt-5 text-xs text-brown">
       <p className="truncate">{email}</p>
-      <p className="mt-0.5 text-taupe">{role === 'admin' ? 'Administratrice' : 'Éditrice'}</p>
+      <p className="mt-0.5 text-taupe">{role === 'admin' ? 'Administrateur' : 'Éditeur (commandes)'}</p>
       <div className="mt-4 flex items-center gap-4">
         <Link href="/" target="_blank" className="underline-offset-4 hover:underline">
           Voir le site

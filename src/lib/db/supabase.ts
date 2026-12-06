@@ -1,7 +1,7 @@
 import 'server-only';
 import crypto from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { AdminUser, Category, Coupon, Order, OrderItem, Product, ProductImage, Promotion, Settings } from '../types';
+import type { AdminAccount, AdminRole, AdminUser, Category, Coupon, Order, OrderItem, Product, ProductImage, Promotion, Settings } from '../types';
 import type { NewOrder, ProductInput, Store } from './store';
 import { DEFAULT_SETTINGS, buildSeed } from './seed';
 
@@ -274,7 +274,66 @@ export const supabaseStore: Store = {
     const row = check(await db().from('admin_users').select('id, email, role').eq('id', data.user.id).maybeSingle()) as AdminUser | null;
     return row ?? null;
   },
+
+  async listAdmins() {
+    return check(await db().from('admin_users').select('id, email, role, created_at').order('created_at')) as AdminAccount[];
+  },
+  async getAdmin(id) {
+    if (!isUuid(id)) return null;
+    return check(await db().from('admin_users').select('id, email, role, created_at').eq('id', id).maybeSingle()) as AdminAccount | null;
+  },
+  async findAdminByEmail(email) {
+    const e = email.trim().toLowerCase();
+    const rows = check(await db().from('admin_users').select('id, email, role, created_at')) as AdminAccount[];
+    return rows.find((r) => r.email.toLowerCase() === e) ?? null;
+  },
+  async createAdmin(email, password, role: AdminRole) {
+    const e = email.trim().toLowerCase();
+    if (await supabaseStore.findAdminByEmail(e)) throw new Error('Ce compte existe déjà.');
+    let userId: string | undefined;
+    const created = await db().auth.admin.createUser({ email: e, password, email_confirm: true, app_metadata: { pwd_v: 1 } });
+    if (created.error) {
+      // Utilisateur Auth déjà présent (ancien compte) : on le réutilise avec le nouveau mot de passe
+      userId = await findAuthUserId(e);
+      if (!userId) throw new Error(created.error.message);
+      const up = await db().auth.admin.updateUserById(userId, { password, app_metadata: { pwd_v: Date.now() } });
+      if (up.error) throw new Error(up.error.message);
+    } else userId = created.data.user.id;
+    return check(await db().from('admin_users').upsert({ id: userId, email: e, role }).select('id, email, role, created_at').single()) as AdminAccount;
+  },
+  async updateAdminRole(id, role) {
+    check(await db().from('admin_users').update({ role }).eq('id', id));
+  },
+  async setAdminPassword(id, password) {
+    const { data } = await db().auth.admin.getUserById(id);
+    const v = Number(data.user?.app_metadata?.pwd_v ?? 0) + 1;
+    const up = await db().auth.admin.updateUserById(id, { password, app_metadata: { pwd_v: v } });
+    if (up.error) throw new Error(up.error.message);
+  },
+  async deleteAdmin(id) {
+    check(await db().from('admin_users').delete().eq('id', id));
+    await db().auth.admin.deleteUser(id).catch(() => undefined);
+  },
+  async adminPasswordVersion(id) {
+    if (!isUuid(id)) return null;
+    const { data, error } = await db().auth.admin.getUserById(id);
+    if (error || !data.user) return null;
+    return String(data.user.app_metadata?.pwd_v ?? 0);
+  },
 };
+
+const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+
+async function findAuthUserId(email: string) {
+  for (let page = 1; page <= 20; page++) {
+    const { data, error } = await db().auth.admin.listUsers({ page, perPage: 200 });
+    if (error) return undefined;
+    const u = data.users.find((x) => x.email?.toLowerCase() === email);
+    if (u) return u.id;
+    if (data.users.length < 200) return undefined;
+  }
+  return undefined;
+}
 
 function safeEqual(a: string, b: string) {
   const ha = crypto.createHash('sha256').update(a).digest();

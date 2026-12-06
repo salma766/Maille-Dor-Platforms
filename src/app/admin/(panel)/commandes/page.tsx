@@ -8,9 +8,9 @@ import { Card, PageHeader, StatusBadge } from '@/components/admin/shared';
 
 export const metadata: Metadata = { title: 'Commandes' };
 
-export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ statut?: string; q?: string }> }) {
-  await requireAdmin();
-  const { statut, q } = await searchParams;
+export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ statut?: string; q?: string; refus?: string }> }) {
+  await requireAdmin('editor');
+  const { statut, q, refus } = await searchParams;
   const orders = await getStore().listOrders();
   let list = orders;
   if (statut === 'en-cours') list = list.filter((o) => ['confirmed', 'preparing', 'shipped'].includes(o.status));
@@ -24,6 +24,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader title="Commandes" subtitle="Confirmez chaque commande par téléphone, puis suivez sa préparation jusqu’à la livraison." />
+      {refus && <p className="mb-6 bg-rose/40 px-4 py-3 text-sm">Cette section est réservée aux administrateurs.</p>}
       <div className="mb-5 flex flex-wrap gap-1.5">
         {tabs.map((t) => (
           <Link

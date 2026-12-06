@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import Image from 'next/image';
 import { requireAdmin } from '@/lib/auth';
 import { getStore } from '@/lib/db';
@@ -6,7 +7,9 @@ import { formatDate, formatPrice } from '@/lib/format';
 import { Card, PageHeader, StatusBadge } from '@/components/admin/shared';
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ refus?: string }> }) {
-  const user = await requireAdmin();
+  const user = await requireAdmin('editor');
+  // Les éditrices n'ont accès qu'aux commandes
+  if (user.role !== 'admin') redirect('/admin/commandes');
   const sp = await searchParams;
   const store = getStore();
   const [orders, products] = await Promise.all([store.listOrders(), store.listProducts()]);

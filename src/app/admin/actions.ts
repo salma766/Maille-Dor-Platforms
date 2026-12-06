@@ -88,7 +88,7 @@ const productSchema = z.object({
 });
 
 export async function saveProduct(_: ActionState, form: FormData): Promise<ActionState> {
-  await requireAdmin('editor');
+  await requireAdmin('admin');
   try {
     const store = getStore();
     const id = str(form, 'id') || undefined;
@@ -146,14 +146,14 @@ export async function saveProduct(_: ActionState, form: FormData): Promise<Actio
 }
 
 export async function deleteProduct(id: string) {
-  await requireAdmin('editor');
+  await requireAdmin('admin');
   await getStore().deleteProduct(id);
   refresh();
   redirect('/admin/produits?supprime=1');
 }
 
 export async function toggleProduct(id: string, field: 'visible' | 'is_new' | 'is_bestseller') {
-  await requireAdmin('editor');
+  await requireAdmin('admin');
   const store = getStore();
   const p = await store.getProduct(id);
   if (!p) return;
@@ -166,7 +166,7 @@ export async function toggleProduct(id: string, field: 'visible' | 'is_new' | 'i
 // Catégories
 // ---------------------------------------------------------------------------
 export async function saveCategory(_: ActionState, form: FormData): Promise<ActionState> {
-  await requireAdmin('editor');
+  await requireAdmin('admin');
   try {
     const store = getStore();
     const id = str(form, 'id') || undefined;
@@ -196,13 +196,13 @@ export async function saveCategory(_: ActionState, form: FormData): Promise<Acti
 }
 
 export async function deleteCategory(id: string) {
-  await requireAdmin('editor');
+  await requireAdmin('admin');
   await getStore().deleteCategory(id);
   refresh();
 }
 
 export async function moveCategory(id: string, dir: -1 | 1) {
-  await requireAdmin('editor');
+  await requireAdmin('admin');
   const store = getStore();
   const cats = await store.listCategories();
   const i = cats.findIndex((c) => c.id === id);
@@ -214,7 +214,7 @@ export async function moveCategory(id: string, dir: -1 | 1) {
 }
 
 export async function toggleCategory(id: string, field: 'active' | 'visible') {
-  await requireAdmin('editor');
+  await requireAdmin('admin');
   const store = getStore();
   const c = (await store.listCategories()).find((x) => x.id === id);
   if (!c) return;
@@ -308,8 +308,7 @@ export async function savePromotion(_: ActionState, form: FormData): Promise<Act
 }
 
 export async function deletePromotion(id: string) {
-  // Les éditrices peuvent ajouter une promotion depuis la fiche produit, elles peuvent donc la retirer
-  await requireAdmin('editor');
+  await requireAdmin('admin');
   await getStore().deletePromotion(id);
   refresh();
 }
